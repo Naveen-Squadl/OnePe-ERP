@@ -104,6 +104,19 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
               const SizedBox(height: 20),
               GreenButton(label: 'Sign in', icon: Icons.arrow_forward_rounded, busy: _busy, onPressed: _submit, height: 54),
+              if (AppConfig.localMode) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: const Text('Use demo login (admin)'),
+                  onPressed: () => setState(() {
+                    _email.text = 'demo@onepe.local';
+                    _password.text = 'Demo@1234';
+                  }),
+                ),
+                const Text('Cashier: cashier@onepe.local / Cashier@123',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.muted)),
+              ],
               const SizedBox(height: 8),
               TextButton.icon(onPressed: () => _contactUs(context), icon: const Icon(Icons.support_agent), label: const Text('New business? Contact us')),
               Text('Version ${AppConfig.version}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.muted)),

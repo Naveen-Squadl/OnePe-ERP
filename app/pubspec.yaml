@@ -79,6 +79,7 @@ flutter:
 
   assets:
     - assets/brand/
+    - assets/demo_products/
 
   # Manrope is the OnePe brand typeface (bundled so it works offline).
   fonts:

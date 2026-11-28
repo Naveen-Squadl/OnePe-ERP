@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/api.dart';
+import '../../core/local_backend.dart';
 import '../../core/theme.dart';
 import '../../services/offline_photos.dart';
 import 'common.dart';
@@ -178,7 +181,17 @@ class ProductImage extends StatelessWidget {
     );
     final src = full ? Api.mediaUrl(url) : Api.thumbUrl(url);
     final Widget child;
-    if (src == null) {
+    if (Api.isAssetImage(url)) {
+      child = Image.asset(url!.substring(6), fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (_, _, _) => placeholder);
+    } else if (Api.isLocalMedia(url)) {
+      // Offline demo build: the photo is stored on the device.
+      child = FutureBuilder<Uint8List?>(
+        future: LocalBackend.mediaBytes(url!),
+        builder: (_, snap) => snap.data == null
+            ? placeholder
+            : Image.memory(snap.data!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, gaplessPlayback: true),
+      );
+    } else if (src == null) {
       child = placeholder;
     } else if (!full && OfflinePhotos.active) {
       child = CachedNetworkImage(

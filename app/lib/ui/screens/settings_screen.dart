@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api.dart';
 import '../../core/config.dart';
 import '../../core/features.dart';
+import '../../core/local_backend.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../services/print_service.dart';
@@ -329,7 +330,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: Text('Plan: ${shop.plan}'),
               subtitle: Text(session.plan == null ? 'No expiry' : 'Status: ${session.plan!['status']} • ${session.plan!['daysLeft']} days left'),
             ),
-            ListTile(leading: const Icon(Icons.info_outline), title: Text('${AppConfig.appName} v${AppConfig.version}'), subtitle: Text('API: ${AppConfig.apiUrl}')),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text('${AppConfig.appName} v${AppConfig.version}'),
+              subtitle: Text(AppConfig.localMode ? 'Offline demo – all data is stored on this device' : 'API: ${AppConfig.apiUrl}'),
+            ),
+            if (AppConfig.localMode && session.user?.isAdmin == true)
+              ListTile(
+                leading: const Icon(Icons.restart_alt, color: AppColors.danger),
+                title: const Text('Reset demo data'),
+                subtitle: const Text('Deletes all bills, products and changes on this device and loads the demo shop again'),
+                onTap: () async {
+                  final ok = await confirm(context, 'Reset demo data?', 'Everything entered on this device will be deleted and the demo shop loaded again. You will be signed out.',
+                      ok: 'Reset', danger: true);
+                  if (!ok || !mounted) return;
+                  await LocalBackend.instance.reset();
+                  if (mounted) await context.read<Session>().logout();
+                },
+              ),
           ]),
         ]),
       );

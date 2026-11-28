@@ -246,3 +246,23 @@ user plugs in a phone with USB debugging, run `adb devices`, `adb reverse tcp:40
   saved catalog, idle sync), new menus/settings.
 - Open question to the user: with collection ON, should Print Bill / Save without printing also ask the payment mode (currently saves as Cash)?
 - Returns / credit notes against a bill (`ReturnNote` model exists) as the GST-friendly correction path.
+
+## 2026-11-28 – Offline demo build (TASMAC pitch)
+- New `LOCAL_MODE` build: `app/lib/core/local_backend.dart` answers the whole API on the device (no Node/Postgres), data in
+  `onepe_local_db.json` via `LocalStore`; `Api` routes to it when `AppConfig.localMode`. Photos stored on the device (`local-media/`).
+- Demo data (`local_demo_seed.dart`) replaced the bakery items with a Tamil Nadu retail liquor outlet ("OnePe Demo Wine Shop",
+  RETAIL, Beer/Brandy/Whisky/Rum/Vodka/Gin/Wine, indicative MRPs, made-up EAN-13 barcodes, depot purchase, 7 days of sales).
+  The Postgres demo data and `prisma/seed.ts` are unchanged.
+- Login screen shows a "Use demo login" button in local mode; Settings → Device & Account → Reset demo data.
+- Not available in local mode: super admin (/admin), returns API, multi-device sync (each device has its own data).
+- Follow-up: product pictures bundled in `app/assets/demo_products/` (generic bottle/can illustrations drawn by a Python/PIL
+  script – no brand logos; `imageUrl: asset:assets/demo_products/<slug>.png`, shown by `ProductImage`). Seed leaves every item
+  with 20–50 in stock; `LocalBackend.seedVersion` (now 2) reloads the demo data on devices with older data.
+- Scanning: `Catalog.byBarcode` accepts the barcode number, a QR holding the same number (also inside other text such as
+  `ONEPE:<code>` or a link) or the product id; product labels print CODE 128 + QR of the same number. Scan sheet for demos:
+  ~/Downloads/OnePe_Demo_Scan_Sheet.pdf (EAN-13 + QR for all 35 items).
+- Fix: on phone layouts the POS search bar / QR scan button could not be tapped (moved with `Transform.translate`
+  outside its parent's bounds and covered by the shifted product grid). Now a `Stack` + `Positioned` overlap.
+- Release signing: `app/android/key.properties` + `app/android/app/onepe-release.jks` (gitignored, keep a backup);
+  `build.gradle.kts` uses them, falls back to the debug key when missing. N82 reinstalled (signature changed).
+- The "Debug Mode – Not for Commercial Use" stamp on the N82 is drawn by the terminal firmware (also over LABAN), not by our build.

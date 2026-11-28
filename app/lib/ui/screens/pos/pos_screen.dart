@@ -156,13 +156,19 @@ class _PosScreenState extends State<PosScreen> {
       drawer: const AppDrawer(),
       body: Stack(children: [
         Column(children: [
-          header,
+          if (_reportsMode) header,
           Expanded(
             child: _reportsMode
                 ? const Padding(padding: EdgeInsets.only(bottom: 84), child: ReportsScreen(embedded: true))
                 : Column(children: [
-                    Transform.translate(offset: const Offset(0, -30), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _searchField())),
-                    Expanded(child: Transform.translate(offset: const Offset(0, -22), child: _productArea(wide))),
+                    // The search bar overlaps the bottom of the blue header. Kept inside the Stack's bounds (not moved
+                    // with Transform.translate) so its text field and scan button can be tapped.
+                    Stack(children: [
+                      Padding(padding: const EdgeInsets.only(bottom: 22), child: header),
+                      Positioned(left: 16, right: 16, bottom: 0, child: _searchField()),
+                    ]),
+                    const SizedBox(height: 8),
+                    Expanded(child: _productArea(wide)),
                   ]),
           ),
         ]),

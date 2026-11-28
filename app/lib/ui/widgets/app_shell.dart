@@ -183,7 +183,7 @@ Future<void> syncCloudData(BuildContext context) async {
 
 /// Asks once per install (Android) for the backup folder that protects offline bills; Settings can change it later.
 Future<void> offerBackupFolder(BuildContext context) async {
-  if (!OfflineQueue.hasBackupFolder || OfflineQueue.folderAccess.value != null) return;
+  if (AppConfig.localMode || !OfflineQueue.hasBackupFolder || OfflineQueue.folderAccess.value != null) return;
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getBool('backupFolder.asked') == true) return;
   await prefs.setBool('backupFolder.asked', true);

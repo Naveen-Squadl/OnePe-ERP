@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
+import '../core/local_backend.dart';
 import '../core/format.dart';
 import '../models/models.dart';
 import 'device_printer.dart';
@@ -131,6 +132,10 @@ class PrintService {
   }
 
   static Future<pw.ImageProvider?> _logo(Shop shop) async {
+    if (Api.isLocalMedia(shop.logoUrl)) {
+      final bytes = await LocalBackend.mediaBytes(shop.logoUrl!);
+      return bytes == null ? null : pw.MemoryImage(bytes);
+    }
     final url = Api.mediaUrl(shop.logoUrl);
     if (url == null) return null;
     try {
@@ -328,7 +333,8 @@ class PrintService {
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  /// Barcode label (CODE 128) for a product – 50×25mm sticker.
+  /// Product label – 50×25mm sticker: barcode (CODE 128) and a QR code holding the same product number, so the
+  /// POS scanner adds the item from either.
   static Future<void> printBarcodeLabel({required String name, required String code, required double price, int copies = 1}) async {
     final doc = pw.Document();
     final format = const PdfPageFormat(50 * PdfPageFormat.mm, 25 * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm);
@@ -338,7 +344,13 @@ class PrintService {
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
           pw.Text(name, maxLines: 1, style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 1),
-          pw.Expanded(child: pw.BarcodeWidget(barcode: pw.Barcode.code128(), data: code, drawText: true, textStyle: const pw.TextStyle(fontSize: 6))),
+          pw.Expanded(
+            child: pw.Row(children: [
+              pw.Expanded(child: pw.BarcodeWidget(barcode: pw.Barcode.code128(), data: code, drawText: true, textStyle: const pw.TextStyle(fontSize: 6))),
+              pw.SizedBox(width: 2),
+              pw.AspectRatio(aspectRatio: 1, child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: code)),
+            ]),
+          ),
           pw.Text('MRP / Price: Rs. ${price.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 6)),
         ]),
       ));

@@ -55,6 +55,15 @@ cd app && flutter run -d chrome --dart-define=API_URL=http://localhost:4000
 Logins (seed): super admin `admin@onepe.local / ChangeMe@123`, shop admin `demo@onepe.local / Demo@1234`,
 cashier `cashier@onepe.local / Cashier@123`.
 
+### Offline demo build (no server / DB)
+`--dart-define=LOCAL_MODE=true` → every `Api` call is answered inside the app by `app/lib/core/local_backend.dart` (a Dart port of
+`backend/src` routes + billing/stock/ledger/report services; same paths and JSON) with all data in one JSON file on the device
+(`LocalStore` `onepe_local_db.json`, photos as `local-media/…` → `LocalBackend.mediaBytes`). First start seeds a TASMAC-style liquor
+outlet (`local_demo_seed.dart`: 35 beer/IMFL/wine items at MRP, GST 0, credit/loyalty off, a week of sample sales).
+Logins demo@onepe.local / Demo@1234, cashier@onepe.local / Cashier@123; no super admin. Settings → Device & Account → Reset demo data.
+**Server rule changes must be mirrored in local_backend.dart.** Test: `cd app && flutter test test/local_backend_test.dart`.
+`flutter build apk --release --dart-define=LOCAL_MODE=true` → install with `adb install -r app/build/app/outputs/flutter-apk/app-release.apk`.
+
 ### Android
 The phone talks to the **API**, never to Postgres directly.
 - USB: enable USB debugging → `adb reverse tcp:4000 tcp:4000` → `flutter run --release --dart-define=API_URL=http://localhost:4000`

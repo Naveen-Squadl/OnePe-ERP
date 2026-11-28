@@ -59,7 +59,8 @@ class OfflinePhotos {
     var failures = 0;
     try {
       for (final path in imagePaths.whereType<String>().toSet().take(maxPhotos)) {
-        final url = Api.thumbUrl(path)!;
+        final url = Api.thumbUrl(path);
+        if (url == null) continue; // photo stored on the device (offline demo build)
         await UserActivity.waitForIdle(); // never compete with the sale in progress
         try {
           if (await cache.getFileFromCache(url) == null) await cache.downloadFile(url);

@@ -93,5 +93,19 @@ class Catalog extends ChangeNotifier {
     }).toList();
   }
 
-  Product? byBarcode(String code) => products.where((p) => p.barcode == code.trim()).firstOrNull;
+  /// Product for a scanned barcode or QR code. Barcode and QR carry the same product number; a QR may also wrap
+  /// it in other text (e.g. `ONEPE:8909…` or a link), and some scanners drop the leading 0 of an EAN-13.
+  Product? byBarcode(String code) {
+    final c = code.trim();
+    if (c.isEmpty) return null;
+    final exact = products.where((p) => p.barcode == c || p.id == c).firstOrNull;
+    if (exact != null) return exact;
+    String bare(String s) => s.replaceFirst(RegExp(r'^0+'), '');
+    for (final m in RegExp(r'\d{6,14}').allMatches(c)) {
+      final n = bare(m.group(0)!);
+      final hit = products.where((p) => p.barcode != null && bare(p.barcode!) == n).firstOrNull;
+      if (hit != null) return hit;
+    }
+    return null;
+  }
 }
