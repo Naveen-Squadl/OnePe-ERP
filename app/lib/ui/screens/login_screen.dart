@@ -23,6 +23,54 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _error;
 
+  /// Offline demo build: the demo shops offered by "Demo login", in this order.
+  static const _demos = [
+    _Demo('Restaurant', 'South & North Indian menu · tables, KOT', Icons.restaurant_menu, 'restaurant@onepe.local', 'Demo@1234'),
+    _Demo('TASMAC', 'Wine shop · MRP billing', Icons.liquor_outlined, 'demo@onepe.local', 'Demo@1234'),
+  ];
+
+  /// "Demo login": asks which demo account, then signs straight in to it.
+  Future<void> _demoLogin() async {
+    final demo = await showModalBottomSheet<_Demo>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Which demo account?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            const SizedBox(height: 12),
+            for (final d in _demos)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.blue.withValues(alpha: 0.25), width: 1.5)),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: AppColors.blue, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(d.icon, color: AppColors.lime),
+                    ),
+                    title: Text(d.title, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                    subtitle: Text(d.subtitle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.navy),
+                    onTap: () => Navigator.pop(c, d),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (demo == null || !mounted) return;
+    _email.text = demo.email;
+    _password.text = demo.password;
+    await _submit();
+  }
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -107,15 +155,11 @@ class _LoginScreenState extends State<LoginScreen> {
               if (AppConfig.localMode) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   icon: const Icon(Icons.play_circle_outline),
-                  label: const Text('Use demo login (admin)'),
-                  onPressed: () => setState(() {
-                    _email.text = 'demo@onepe.local';
-                    _password.text = 'Demo@1234';
-                  }),
+                  label: const Text('Demo login'),
+                  onPressed: _busy ? null : _demoLogin,
                 ),
-                const Text('Cashier: cashier@onepe.local / Cashier@123',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.muted)),
               ],
               const SizedBox(height: 8),
               TextButton.icon(onPressed: () => _contactUs(context), icon: const Icon(Icons.support_agent), label: const Text('New business? Contact us')),
@@ -160,6 +204,15 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _Demo {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String email;
+  final String password;
+  const _Demo(this.title, this.subtitle, this.icon, this.email, this.password);
 }
 
 /// OnePe Blue brand panel with the lime logo, tagline and the brand's lime stepped edge.

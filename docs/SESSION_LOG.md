@@ -266,3 +266,27 @@ user plugs in a phone with USB debugging, run `adb devices`, `adb reverse tcp:40
 - Release signing: `app/android/key.properties` + `app/android/app/onepe-release.jks` (gitignored, keep a backup);
   `build.gradle.kts` uses them, falls back to the debug key when missing. N82 reinstalled (signature changed).
 - The "Debug Mode – Not for Commercial Use" stamp on the N82 is drawn by the terminal firmware (also over LABAN), not by our build.
+
+## 2026-11-30 – Restaurant demo (offline build)
+- Second demo shop in `LOCAL_MODE`: "OnePe Demo Restaurant" (RESTAURANT, tables + KOT, credit on, 5 % GST exclusive),
+  `app/lib/core/local_demo_restaurant.dart`. Menu: South Indian tiffin (idli, vada, dosas, uttapam, pongal, poori, parotta,
+  Chettinad), North Indian curries, starters, biryani, meals/thali/rice, breads, desserts, beverages – 41 items. Only bottled water
+  and soft drinks track stock (distributor purchase). A week of breakfast/lunch/dinner sales (dine-in tables + takeaway, a corporate
+  customer on credit) and two tables currently open (WAITING orders, KOT already sent). Bill prefix `ODR-MAIN-…`.
+- Dish pictures: `app/assets/demo_products/rest_*.png`, generic top-down illustrations with veg/non-veg mark, drawn by
+  `app/tool/make_restaurant_images.py` (PIL).
+- Login screen (local mode only): "Choose a demo" – TASMAC / Restaurant cards fill the admin login; a link switches to the
+  cashier/captain login. `seedVersion` 3 → devices with older demo data reload both shops.
+- Test: `test/local_backend_test.dart` covers the restaurant (menu, images, tables, KOT, GST total).
+
+## 2026-11-30 – OnePe SDK replaces the old printer plugin
+- `onepe-printer-sdk-1.0.0.aar` (from the OnePe-Nexgo-Printer-SDK repo) replaces `ps-n86Release-v2.1.10.aar` + `NexgoPrinter.java` +
+  the hand-made multipart POST to `127.0.0.1:8080`. Printing on the POS = `OnePeSdk.print(pdf)`; payment = `OnePeSdk.invokePayment(pdf)`.
+- Printer choice for bill and KOT: OnePe POS Printer (SDK) / Bluetooth / print dialog. A OnePe POS defaults both to the SDK printer.
+- Setting renamed "OnePe payment invocation": on → Print Bill prints, then sends the bill PDF to OnePe; "Send to OnePe" without paper.
+  Default on only on a OnePe POS (was on everywhere). Print and payment now run one after the other (was in parallel).
+- Follow-up: the Proceed pop-ups (Bill ready / Payment received?) are gone. The cart button is **Print Bill**: invocation on → save as
+  ONEPE, print, open OnePe with the bill PDF; off → save as CASH and print. Credit / advance / expense bills only print.
+- Login screen: the TASMAC / Restaurant cards were replaced by one **Demo login** button → sheet "Which demo account?"
+  (Restaurant, then TASMAC) → signs straight in as that shop's admin.
+- Print Bill: no progress pop-up; cart closes to New Bill, print + OnePe hand-off run in parallel; message only on failure.

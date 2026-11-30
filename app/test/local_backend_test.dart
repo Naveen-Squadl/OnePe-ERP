@@ -95,4 +95,53 @@ void main() {
     final byCode = await call('GET', '/products/barcode/${beer['barcode']}');
     expect(byCode['id'], beer['id']);
   });
+
+  test('restaurant demo: menu, tables, KOT, GST', () async {
+    token = '';
+    final login = await b.handle('POST', '/auth/login', body: {'email': 'restaurant@onepe.local', 'password': 'Demo@1234'});
+    token = login['token'];
+    expect(login['shop']['name'], 'OnePe Demo Restaurant');
+    expect(login['shop']['features']['tables'], true);
+    expect(login['shop']['features']['kot'], true);
+
+    final products = await call('GET', '/products') as List;
+    expect(products.length, 41);
+    for (final p in products) {
+      expect(File((p['imageUrl'] as String).substring(6)).existsSync(), true, reason: p['imageUrl']);
+    }
+    final names = products.map((p) => p['name']).toList();
+    expect(names, containsAll(['Masala Dosa', 'Idli (2 pcs)', 'Paneer Butter Masala', 'Butter Naan', 'Chicken Biryani']));
+    final cats = (await call('GET', '/categories') as List).map((c) => c['name']);
+    expect(cats, containsAll(['South Indian', 'North Indian', 'Biryani', 'Breads']));
+    expect(products.where((p) => p['trackStock'] == true).length, 2);
+
+    final waiting = await call('GET', '/bills', q: {'status': 'waiting'}) as List;
+    expect(waiting.map((w) => w['tableName']), containsAll(['T3', 'Family 1']));
+
+    final dosa = products.firstWhere((p) => p['name'] == 'Masala Dosa');
+    final order = await call('POST', '/bills/checkout', body: {
+      'id': '33333333-3333-4333-8333-333333333333',
+      'status': 'WAITING',
+      'tableName': 'T5',
+      'items': [{'productId': dosa['id'], 'quantity': 2}],
+    });
+    expect(order['billNo'], startsWith('ODR-MAIN-'));
+    final kot = await call('POST', '/bills/${order['id']}/kot');
+    expect(kot['tableName'], 'T5');
+    expect((kot['items'] as List).single['quantity'], 2);
+    final bill = await call('POST', '/bills/checkout', body: {
+      'id': order['id'],
+      'status': 'COMPLETED',
+      'tableName': 'T5',
+      'items': [{'productId': dosa['id'], 'quantity': 2, 'kotPrintedQuantity': 2}],
+      'paymentMethod': 'CASH',
+    });
+    expect(bill['totalAmount'], 189); // 2 × 90 + 5 % GST
+
+    final summary = await call('GET', '/reports/summary', q: {'preset': 'last7'});
+    expect(summary['transactions'], greaterThan(100));
+
+    // The wine shop is a separate shop: its products are not visible here.
+    expect(names.any((n) => (n as String).contains('Whisky')), false);
+  });
 }

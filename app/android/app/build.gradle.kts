@@ -18,7 +18,7 @@ android {
     namespace = "com.onepe.onepe_pos"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
-    // The Nexgo SDK (in-device printer) still references the legacy Apache HTTP classes.
+    // The OnePe SDK's bundled device driver still references the legacy Apache HTTP classes.
     useLibrary("org.apache.http.legacy")
 
     compileOptions {
@@ -55,8 +55,7 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            // The Nexgo SDK references optional libraries (Firebase, Gson, CleverTap…) it doesn't ship;
-            // R8 fails on them and could strip the printer classes, so release builds aren't shrunk.
+            // Not shrunk (the OnePe SDK AAR carries its own R8 rules, but the app was never tested minified).
             isMinifyEnabled = false
             isShrinkResources = false
         }
@@ -68,6 +67,7 @@ flutter {
 }
 
 dependencies {
-    // Nexgo terminal SDK (N82 / N86 built-in printer), from the OnePe Android printer plugin.
-    implementation(files("libs/ps-n86Release-v2.1.10.aar"))
+    // OnePe SDK (OnePe-Nexgo-Printer-SDK repo, dist/): silent printing on the POS 2" printer and
+    // handing bills to the OnePe payment app. Bundles the device driver – don't add the old Nexgo AAR again.
+    implementation(files("libs/onepe-printer-sdk-1.0.0.aar"))
 }

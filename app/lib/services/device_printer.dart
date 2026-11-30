@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
 
-/// Bridge to the Android side (MainActivity → PrinterChannel): Nexgo in-device printer,
-/// Bluetooth ESC/POS printers and PDF → bitmap rendering.
+import 'onepe_sdk.dart';
+
+/// Printers of this device: the OnePe POS built-in 2" printer (OnePe SDK, [OnePeSdk.print]) and
+/// Bluetooth ESC/POS printers (MainActivity → PrinterChannel).
 class DevicePrinter {
   static const _ch = MethodChannel('onepe/printer');
 
@@ -17,17 +18,29 @@ class DevicePrinter {
     }
   }
 
-  /// True on Nexgo terminals (built-in printer available).
-  static Future<bool> isNexgo() async {
+  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// True on a OnePe POS (built-in printer reachable through the OnePe SDK).
+  static Future<bool> isOnePePos() async {
+    if (!_android) return false;
     try {
-      return await _ch.invokeMethod<bool>('isNexgo') ?? false;
+      return (await OnePeSdk.getStatus()).printerError != 'PRINTER_NOT_AVAILABLE';
     } on Object {
       return false;
     }
   }
 
-  /// Prints a PDF on the terminal's built-in printer (Nexgo N82, 2" roll / 384 dots).
-  static Future<void> printInDevice(Uint8List pdf) => _call('printNexgo', {'pdf': pdf, 'width': 384});
+  /// Prints a PDF silently on the OnePe POS 2" printer (58 mm roll; wider pages are fitted to the roll).
+  static Future<void> printOnePe(Uint8List pdf) async {
+    if (!_android) throw 'The OnePe printer is only available in the app installed on the OnePe POS';
+    try {
+      await OnePeSdk.print(pdf);
+    } on OnePeException catch (e) {
+      throw e.message;
+    } on MissingPluginException {
+      throw 'OnePe SDK not available in this build';
+    }
+  }
 
   /// Prints a PDF as an ESC/POS raster image on a paired Bluetooth printer.
   static Future<void> printBluetooth(String address, Uint8List pdf, int widthDots) =>
@@ -44,38 +57,25 @@ class DevicePrinter {
       throw 'Bluetooth printers are only available in the Android app';
     }
   }
-
-  /// PNG pages of the PDF scaled to [width] px (what the OnePe app shows / prints).
-  static Future<List<Uint8List>> renderPages(Uint8List pdf, int width) async {
-    try {
-      return await _ch.invokeListMethod<Uint8List>('renderPdf', {'pdf': pdf, 'width': width}) ?? const [];
-    } on Object {
-      return const []; // web / iOS: the OnePe app only gets the PDF
-    }
-  }
 }
 
-/// Hands the bill to the OnePe payment app running on the same terminal. It listens on
-/// http://127.0.0.1:8080/ and takes the bill as multipart form data (`pdf`, plus rendered `images`).
+/// OnePe payment invocation: hands the bill PDF to the OnePe payment app on the same POS through the
+/// OnePe SDK ([OnePeSdk.invokePayment]). OnePe reads the total from the bill and opens its payment screen
+/// (UPI QR / card / cash). Success means OnePe took the bill, not that the customer has paid.
 class OnePePay {
-  static final endpoint = Uri.parse('http://127.0.0.1:8080/');
-
   static Future<void> collect(Uint8List pdf, {required String billNo}) async {
-    final images = await DevicePrinter.renderPages(pdf, 384);
-    final req = http.MultipartRequest('POST', endpoint)
-      ..files.add(http.MultipartFile.fromBytes('pdf', pdf, filename: 'Bill_$billNo.pdf', contentType: MediaType('application', 'pdf')));
-    for (final (i, img) in images.indexed) {
-      req.files.add(http.MultipartFile.fromBytes('images', img, filename: 'bill_page_${i + 1}.png', contentType: MediaType('image', 'png')));
-    }
-    final http.Response res;
+    if (!DevicePrinter._android) throw 'OnePe payment works only in the app installed on the OnePe POS';
     try {
-      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 20)));
-    } on Object {
-      throw 'OnePe app not installed or not configured properly.';
-    }
-    if (res.statusCode >= 300) throw 'OnePe app error (${res.statusCode})';
-    if (res.body.toLowerCase().contains('txn in progress')) {
-      throw 'A transaction is already in progress. QR was not generated for this bill.';
+      await OnePeSdk.invokePayment(pdf);
+    } on OnePeException catch (e) {
+      throw switch (e.code) {
+        'ONEPE_NOT_INSTALLED' => 'OnePe app is not installed on this POS',
+        'ONEPE_NOT_RUNNING' || 'FAST_COLLECT_MODE' => 'Open the OnePe app (Fast Collect off) and send the bill again',
+        'PAYMENT_IN_PROGRESS' => 'A payment is already in progress on OnePe – finish it, then send bill $billNo again',
+        _ => e.message,
+      };
+    } on MissingPluginException {
+      throw 'OnePe SDK not available in this build';
     }
   }
 }

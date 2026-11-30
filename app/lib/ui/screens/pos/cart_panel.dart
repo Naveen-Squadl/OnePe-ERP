@@ -417,36 +417,22 @@ class _SummaryState extends State<_Summary> {
     }
   }
 
-  /// Proceed: ask Print / Collect / Print + Collect / Save, confirm the payment mode when OnePe collection
-  /// is off, save the bill (OnePe when collecting, else the confirmed mode or credit), build its PDF and hand it to the printer and/or the OnePe payment app.
+  /// Print Bill: save the bill and print it – no pop-ups. With OnePe payment invocation on, a paid sale is saved
+  /// as ONEPE and its PDF handed to the OnePe app after printing; otherwise it is saved as cash (or credit /
+  /// advance when chosen in the cart) and only printed.
   Future<void> _pay(BuildContext context) async {
     if (cart.isEmpty) return showSnack(context, 'Your cart is empty', error: true);
     final credit = cart.onCredit && cart.hasCustomer && !cart.isExpense;
-    // Advance: the customer's advance pays first; only the rest is collected (no OnePe hand-off then, since
-    // the bill PDF shows the full total).
+    // Advance: the customer's advance pays first (no OnePe hand-off then, since the bill PDF shows the full total).
     final advance = cart.isExpense ? 0.0 : cart.advancePart;
     final toCollect = cart.toCollect;
     final fromAdvanceOnly = advance > 0 && toCollect <= 0;
-    final collect = PrinterConfig.onePeCollect && advance == 0;
-    final action = await askBillAction(context, total: cart.payable, allowCollect: collect && !credit && !cart.isExpense, customer: cart.customer?.name);
-    if (action == null || !context.mounted) return;
-    // OnePe collection off: the cashier confirms how the money was received (paid sales only).
-    ManualPayment? paid;
-    if (!collect && !credit && !cart.isExpense && !fromAdvanceOnly) {
-      paid = await askPaymentReceived(context, total: toCollect, customer: cart.customer?.name, keepChangeOption: cart.customer != null);
-      if (paid == null || !context.mounted) return;
-    }
-    final method = credit ? 'CREDIT' : fromAdvanceOnly ? 'ADVANCE' : (action.collects ? 'ONEPE' : paid?.method ?? 'CASH');
+    final collect = PrinterConfig.onePeCollect && advance == 0 && !credit && !cart.isExpense;
+    final action = collect ? BillAction.printAndCollect : BillAction.print;
+    final method = credit ? 'CREDIT' : fromAdvanceOnly ? 'ADVANCE' : (collect ? 'ONEPE' : 'CASH');
     final bill = await guard(
       context,
-      () => cart.checkout(
-        paymentMethod: method,
-        received: credit || fromAdvanceOnly ? 0 : (paid?.received ?? toCollect),
-        cash: paid?.cash ?? 0,
-        upi: paid?.upi ?? 0,
-        card: paid?.card ?? 0,
-        giveChange: !(paid?.keepChange ?? false),
-      ),
+      () => cart.checkout(paymentMethod: method, received: credit || fromAdvanceOnly ? 0 : toCollect),
     );
     if (bill == null || !context.mounted) return;
     context.read<Catalog>().load(); // refresh stock
@@ -602,13 +588,13 @@ class _SummaryState extends State<_Summary> {
               label: cart.isExpense
                   ? 'Record Expense Voucher'
                   : cart.isEmpty
-                      ? 'Proceed'
+                      ? 'Print Bill'
                       : cart.onCredit
-                          ? 'Proceed on Credit · $payable'
+                          ? 'Print Bill on Credit · $payable'
                           : cart.advancePart > 0
-                              ? (cart.toCollect > 0 ? 'Proceed · pay ${money(cart.toCollect).replaceAll('.00', '')}' : 'Proceed · from advance')
-                              : 'Proceed · $payable',
-              icon: cart.isExpense ? Icons.receipt_long_rounded : Icons.arrow_forward_rounded,
+                              ? (cart.toCollect > 0 ? 'Print Bill · pay ${money(cart.toCollect).replaceAll('.00', '')}' : 'Print Bill · from advance')
+                              : 'Print Bill · $payable',
+              icon: cart.isExpense ? Icons.receipt_long_rounded : Icons.print_rounded,
               busy: cart.busy,
               onPressed: () => _pay(context),
             ),
@@ -619,47 +605,23 @@ class _SummaryState extends State<_Summary> {
   }
 }
 
-/// After checkout: build the bill PDF, then print and/or collect as chosen in the Proceed pop-up.
+/// After checkout (the cart page has already closed back to New Bill): build the bill PDF, then print it and –
+/// with OnePe payment invocation – hand it to the OnePe app at the same time. No progress pop-up; a message
+/// appears only when something fails.
 Future<void> finishBill(BuildContext context, Bill bill, Session session, BillAction action) async {
   final shop = session.shop!;
   if (shop.settings.whatsappCustomerShare && bill.customerContact != null && !bill.isExpense) {
     PrintService.shareBillWhatsApp(bill, shop);
   }
-  final saved = bill.isPendingSync ? 'Saved offline – will sync' : (bill.isExpense ? 'Expense recorded' : 'Bill #${bill.billNo} saved');
-  if (action == BillAction.saveOnly) return showSnack(context, '✅ $saved');
-  final nav = Navigator.of(context, rootNavigator: true);
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        content: Row(children: [
-          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Text(
-              action == BillAction.printAndCollect ? 'Printing & opening OnePe…' : (action.prints ? 'Printing bill…' : 'Opening OnePe…'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ]),
-      ),
-    ),
-  );
   var errors = <String>[];
   try {
     final pdf = await PrintService.billPdf(bill, shop, branch: session.activeBranch);
     errors = await runBillAction(action, pdf, billNo: bill.billNo);
   } catch (e) {
     errors = ['$e'];
-  } finally {
-    nav.pop();
   }
-  if (!context.mounted) return;
-  if (errors.isEmpty) {
-    showSnack(context, '✅ $saved${action.collects ? ' · sent to OnePe' : ''}');
-  } else {
+  if (errors.isNotEmpty && context.mounted) {
+    final saved = bill.isPendingSync ? 'Saved offline' : (bill.isExpense ? 'Expense recorded' : 'Bill #${bill.billNo} saved');
     showSnack(context, '$saved, but: ${errors.join('; ')}', error: true);
   }
 }

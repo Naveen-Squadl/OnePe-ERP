@@ -60,7 +60,13 @@ extension _DemoSeed on LocalBackend {
     return '$base${(10 - sum % 10) % 10}';
   }
 
+  /// Both demo shops (the login screen picks one): the TASMAC-style wine shop and the restaurant.
   void _seedDemo() {
+    _seedWineShop();
+    _seedRestaurant();
+  }
+
+  void _seedWineShop() {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 8));
     _clock = start.add(const Duration(hours: 9));

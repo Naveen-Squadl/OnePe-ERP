@@ -14,7 +14,7 @@ import 'device_printer.dart';
 import 'printer_config.dart';
 
 /// Receipt / KOT / payment-receipt rendering. Every slip is built as a PDF and sent to the printer
-/// chosen in Printer Settings ([PrinterConfig]): the terminal's in-device printer (Nexgo), a paired
+/// chosen in Printer Settings ([PrinterConfig]): the OnePe POS printer (OnePe SDK), a paired
 /// Bluetooth printer, or the OS / browser print dialog.
 class PrintService {
   /// Paper for slips that have no sheet layout (payment receipt).
@@ -25,7 +25,7 @@ class PrintService {
     target ??= PrinterConfig.bill;
     switch (target.type) {
       case PrinterType.device:
-        await DevicePrinter.printInDevice(pdf);
+        await DevicePrinter.printOnePe(pdf);
       case PrinterType.bluetooth:
         final address = target.btAddress;
         if (address == null) throw 'Select a Bluetooth printer in Printer Settings';

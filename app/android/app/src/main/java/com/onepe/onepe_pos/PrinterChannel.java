@@ -12,7 +12,8 @@ import java.util.concurrent.Executors;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 
-/** "onepe/printer" method channel used by lib/services/device_printer.dart. */
+/** "onepe/printer" method channel used by lib/services/device_printer.dart (Bluetooth ESC/POS printers).
+ *  The POS built-in printer and the OnePe payment app go through the OnePe SDK plugin instead. */
 final class PrinterChannel implements MethodChannel.MethodCallHandler {
     static final String NAME = "onepe/printer";
 
@@ -31,22 +32,6 @@ final class PrinterChannel implements MethodChannel.MethodCallHandler {
     @Override
     public void onMethodCall(MethodCall call, MethodChannel.Result result) {
         switch (call.method) {
-            case "isNexgo":
-                result.success(NexgoPrinter.isNexgo());
-                return;
-            case "printNexgo":
-                worker.execute(() -> {
-                    try {
-                        List<Bitmap> pages = PdfRaster.render(context, call.argument("pdf"), intArg(call, "width", 384));
-                        NexgoPrinter.print(context, pages, (ok, message) -> main.post(() -> {
-                            if (ok) result.success("ok");
-                            else result.error("PRINT_FAILED", message, null);
-                        }));
-                    } catch (Throwable e) {
-                        fail(result, e);
-                    }
-                });
-                return;
             case "printBluetooth":
                 worker.execute(() -> {
                     try {
@@ -63,16 +48,6 @@ final class PrinterChannel implements MethodChannel.MethodCallHandler {
                     try {
                         List<?> devices = BluetoothEscPos.pairedDevices();
                         main.post(() -> result.success(devices));
-                    } catch (Throwable e) {
-                        fail(result, e);
-                    }
-                });
-                return;
-            case "renderPdf":
-                worker.execute(() -> {
-                    try {
-                        List<byte[]> pngs = PdfRaster.renderPng(context, call.argument("pdf"), intArg(call, "width", 384));
-                        main.post(() -> result.success(pngs));
                     } catch (Throwable e) {
                         fail(result, e);
                     }

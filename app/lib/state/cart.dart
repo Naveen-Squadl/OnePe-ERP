@@ -249,7 +249,7 @@ class Cart extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load a waiting order to continue it (same bill, paid through the normal Proceed flow), or with
+  /// Load a waiting order to continue it (same bill, paid through the normal Print Bill flow), or with
   /// [asNew] copy a cancelled bill's items into a brand-new bill (completed bills are never edited).
   void loadBill(Bill b, {Customer? customerObj, bool asNew = false}) {
     clear();

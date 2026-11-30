@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.DocumentsContract
+import com.onepe.printersdk.flutter.OnePeFlutterPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -17,6 +18,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // OnePe SDK ("onepe_sdk" channel, lib/services/onepe_sdk.dart): POS printer + OnePe payment app.
+        flutterEngine.plugins.add(OnePeFlutterPlugin())
         printer = PrinterChannel(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PrinterChannel.NAME).setMethodCallHandler { call, result ->
             // Android 12+: Bluetooth printers need the runtime BLUETOOTH_CONNECT permission.

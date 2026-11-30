@@ -7,7 +7,6 @@ import android.graphics.Matrix;
 import android.graphics.pdf.PdfRenderer;
 import android.os.ParcelFileDescriptor;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -56,17 +55,6 @@ final class PdfRaster {
             file.delete();
         }
         return pages;
-    }
-
-    static List<byte[]> renderPng(Context context, byte[] pdf, int targetWidth) throws IOException {
-        List<byte[]> out = new ArrayList<>();
-        for (Bitmap bmp : render(context, pdf, targetWidth)) {
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, buf);
-            bmp.recycle();
-            out.add(buf.toByteArray());
-        }
-        return out;
     }
 
     static void recycle(List<Bitmap> bitmaps) {

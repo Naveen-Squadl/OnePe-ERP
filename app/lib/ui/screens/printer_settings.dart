@@ -7,7 +7,7 @@ import '../../services/printer_config.dart';
 import '../widgets/common.dart';
 
 /// Printers of this device (saved immediately, per terminal): the bill printer and the KOT / kitchen
-/// printer, each Nexgo N82, Bluetooth or the system print dialog with the paper sizes it supports.
+/// printer, each the OnePe POS printer, Bluetooth or the system print dialog with the paper sizes it supports.
 class PrinterSettingsCard extends StatefulWidget {
   final VoidCallback onTestPrint;
 
@@ -222,7 +222,7 @@ class _PrinterPickerState extends State<_PrinterPicker> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
           child: Text(
-            t.type == PrinterType.device ? 'The Nexgo N82 printer supports 2" (58mm) rolls only.' : t.paper.hint,
+            t.type == PrinterType.device ? 'The OnePe POS printer supports 2" (58mm) rolls only.' : t.paper.hint,
             style: const TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ),

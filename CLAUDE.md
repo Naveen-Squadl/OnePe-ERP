@@ -58,9 +58,14 @@ cashier `cashier@onepe.local / Cashier@123`.
 ### Offline demo build (no server / DB)
 `--dart-define=LOCAL_MODE=true` → every `Api` call is answered inside the app by `app/lib/core/local_backend.dart` (a Dart port of
 `backend/src` routes + billing/stock/ledger/report services; same paths and JSON) with all data in one JSON file on the device
-(`LocalStore` `onepe_local_db.json`, photos as `local-media/…` → `LocalBackend.mediaBytes`). First start seeds a TASMAC-style liquor
-outlet (`local_demo_seed.dart`: 35 beer/IMFL/wine items at MRP, GST 0, credit/loyalty off, a week of sample sales).
-Logins demo@onepe.local / Demo@1234, cashier@onepe.local / Cashier@123; no super admin. Settings → Device & Account → Reset demo data.
+(`LocalStore` `onepe_local_db.json`, photos as `local-media/…` → `LocalBackend.mediaBytes`). First start seeds two demo shops; the login
+screen's **Demo login** button asks Restaurant or TASMAC and signs in as that shop's admin (cashier logins are typed):
+- TASMAC-style liquor outlet (`local_demo_seed.dart`: 35 beer/IMFL/wine items at MRP, GST 0, credit/loyalty off) –
+  demo@onepe.local / Demo@1234, cashier@onepe.local / Cashier@123.
+- South + North Indian restaurant (`local_demo_restaurant.dart`: 41 dishes/drinks, 5 % GST, tables T1–T8/Family 1–2, KOT, two open
+  table orders, only bottled drinks stocked) – restaurant@onepe.local / Demo@1234, captain@onepe.local / Cashier@123. Dish pictures
+  `assets/demo_products/rest_*.png` are drawn by `app/tool/make_restaurant_images.py` (names must match the seed).
+Each has a week of sample sales. Bump `LocalBackend.seedVersion` when demo data changes. No super admin. Settings → Device & Account → Reset demo data.
 **Server rule changes must be mirrored in local_backend.dart.** Test: `cd app && flutter test test/local_backend_test.dart`.
 `flutter build apk --release --dart-define=LOCAL_MODE=true` → install with `adb install -r app/build/app/outputs/flutter-apk/app-release.apk`.
 
@@ -70,7 +75,7 @@ The phone talks to the **API**, never to Postgres directly.
 - Wi-Fi: `flutter build apk --release --dart-define=API_URL=http://<mac-lan-ip>:4000` (Mac IP usually 192.168.0.31 – it was briefly 192.168.29.39 on 2026-10-26; always check `ipconfig getifaddr en0`).
 - Emulator: `API_URL=http://10.0.2.2:4000`.
 - `usesCleartextTraffic="true"` is set in AndroidManifest for dev HTTP — remove for production (HTTPS).
-- Release APK runs on the user's Nexgo N82 (2026-10-24); iOS not yet built. Release builds need `isMinifyEnabled = false` (Nexgo SDK).
+- Release APK runs on the user's N82 OnePe POS (2026-10-24); iOS not yet built. Release builds keep `isMinifyEnabled = false` (never tested minified).
 
 ## Conventions & gotchas
 - **Price = item price** (admin sets it in Products); the counter only gives discounts. Entered prices only for variable-price
@@ -113,13 +118,19 @@ The phone talks to the **API**, never to Postgres directly.
   Tokens live in `app/lib/core/theme.dart` (`AppColors`); primary action = lime with navy text (`GreenButton`, name kept); blue rounded app bars; lime "step" strip
   under blue panels is the brand element. POS: phone = blue header + floating navy dock with lime cart button; wide (≥900) = navy side rail + cart panel.
   Check phone layouts at 360×640 (5.5").
-- Checkout: cart **Proceed** → pop-up Print Bill / Collect Payment / Print + Collect / Save without printing (`pos/bill_actions.dart`;
-  the two Collect options only when Settings → Payments → OnePe payment collection is on – saved on the device, default on everywhere; when off, a
-  "Payment received?" pop-up asks Cash / UPI / Card / Split with per-mode amounts that must equal the total) → bill saved (`ONEPE` when collecting,
-  else the confirmed mode, or CREDIT) → bill PDF → printer and/or OnePe payment app (multipart POST `pdf` + `images` to `http://127.0.0.1:8080/` on the terminal).
+- Checkout: the cart button is **Print Bill** (no pop-ups, `_pay` in `pos/cart_panel.dart`). Settings → Device & Account → Payments →
+  **OnePe payment invocation** (per device; default on for a OnePe POS, off elsewhere): on → a paid sale is saved as `ONEPE`, printed on the
+  bill printer, then its PDF is handed to the OnePe app; off → saved as `CASH` and printed only. Credit (cart Credit toggle), advance and
+  expense bills are only printed. After Print Bill the cart closes to New Bill; print and OnePe hand-off run in parallel, no progress pop-up, a message only on failure (`runBillAction`, `bill_actions.dart`).
+- **OnePe SDK** (repo `~/Downloads/OnePe-Nexgo-Printer-SDK`, `dist/onepe-printer-sdk-1.0.0.aar` → `app/android/app/libs/`): the only way to the POS
+  printer and the OnePe payment app. Flutter side `lib/services/onepe_sdk.dart` (vendor file, copied unchanged from the SDK's `docs/flutter/`),
+  registered with `flutterEngine.plugins.add(OnePeFlutterPlugin())` in `MainActivity.kt`. `DevicePrinter.printOnePe` → `OnePeSdk.print`,
+  `OnePePay.collect` → `OnePeSdk.invokePayment` (needs the OnePe app running, Fast Collect off), `DevicePrinter.isOnePePos` → `getStatus`.
+  The AAR bundles the device driver (`com.nexgo.**`) – never add the old `ps-n86` AAR / OnePe printer plugin again (duplicate classes).
+  To update: copy the new AAR + `onepe_sdk.dart`, rebuild.
 - Printing: per-device `PrinterConfig` (SharedPreferences) with two `PrinterTarget`s – `bill` and `kitchen` (KOT; used only when
-  "Same as bill printer" is off). Each: Nexgo N82 (2" only), Bluetooth ESC/POS raster (2"/3"/4", bill also A5/A4) or system dialog.
-  Native code: `android/app/src/main/java/com/onepe/onepe_pos/` (PrinterChannel, PdfRaster, NexgoPrinter, BluetoothEscPos) + `libs/ps-n86Release-v2.1.10.aar`
-  (Nexgo SDK, taken from `OnePe-Android-Printer-Plugin-main`). Channel `onepe/printer`.
+  "Same as bill printer" is off). Each: **OnePe POS Printer** (SDK, 2" only; enum value `device`), Bluetooth ESC/POS raster
+  (2"/3"/4", bill also A5/A4) or system dialog. Bluetooth native code: `android/app/src/main/java/com/onepe/onepe_pos/`
+  (PrinterChannel, PdfRaster, BluetoothEscPos), channel `onepe/printer`.
 - Don't add attribution/branding of the original anywhere; don't commit `.env` or `uploads/`.
 - Git repo on GitHub; commit/push only when the user asks ("git push").

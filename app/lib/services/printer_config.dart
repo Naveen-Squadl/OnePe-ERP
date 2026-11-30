@@ -4,10 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'device_printer.dart';
 
-/// Where customer bills are printed. Stored per device (the printer is attached to this terminal),
-/// not in the shop settings.
+/// Where bills / KOTs are printed. Stored per device (the printer is attached to this terminal),
+/// not in the shop settings. `device` (name kept for saved settings) = the OnePe POS printer via the OnePe SDK.
 enum PrinterType {
-  device('Nexgo N82 Printer', 'Built-in printer of the Nexgo N82 terminal'),
+  device('OnePe POS Printer', 'Built-in 2" printer of this OnePe POS (OnePe SDK)'),
   bluetooth('Bluetooth printer', 'Paired thermal / portable printer'),
   system('System print dialog', 'Browser, AirPrint or Android print dialog (PDF)');
 
@@ -53,7 +53,7 @@ class PrinterTarget {
   String? btAddress;
   PrinterTarget(this.key, {required this.sheets});
 
-  /// Nexgo N82 takes the 2" roll only; Bluetooth and the print dialog take every size.
+  /// The OnePe POS printer takes the 2" roll only; Bluetooth and the print dialog take every size.
   List<PaperSize> get papers => type == PrinterType.device
       ? const [PaperSize.in2]
       : [for (final p in PaperSize.values) if (sheets || !p.isSheet) p];
@@ -61,7 +61,7 @@ class PrinterTarget {
   /// Paper for slips without a sheet layout (KOT, payment receipt).
   PaperSize get slipPaper => paper.isSheet ? PaperSize.in3 : paper;
 
-  /// Short name shown on buttons, e.g. "Nexgo N82 Printer" or the Bluetooth device name.
+  /// Short name shown on buttons, e.g. "OnePe POS Printer" or the Bluetooth device name.
   String get displayName => switch (type) {
     PrinterType.device => type.label,
     PrinterType.bluetooth => btName ?? type.label,
@@ -104,9 +104,10 @@ class PrinterConfig {
   static bool kotSameAsBill = true;
   static PrinterTarget get kot => kotSameAsBill ? bill : kitchen;
 
-  /// Offer Collect Payment / Print + Collect (OnePe payment app) after Proceed. On unless turned off in
-  /// Settings; when off, the cashier confirms how the payment was received (cash / UPI / card / split).
-  static bool onePeCollect = true;
+  /// OnePe payment invocation: Print Bill also hands the bill PDF to the OnePe payment app (OnePe SDK), and
+  /// "Send to OnePe" collects without paper. Default on for a OnePe POS; when off, the cashier confirms how the
+  /// payment was received (cash / UPI / card / split).
+  static bool onePeCollect = false;
 
   /// Native printers exist only in the Android build.
   static bool get nativeAvailable => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -118,7 +119,7 @@ class PrinterConfig {
     if (availableTypes.contains(t)) return null;
     final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     return switch (t) {
-      PrinterType.device => 'Only in the app installed on the Nexgo N82',
+      PrinterType.device => 'Only in the app installed on the OnePe POS',
       PrinterType.bluetooth => ios ? 'Not supported on iPhone / iPad – use the print dialog (AirPrint)' : 'Not supported in the browser – use the Android app',
       PrinterType.system => null,
     };
@@ -126,12 +127,14 @@ class PrinterConfig {
 
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    // First run: a Nexgo terminal defaults to its built-in printer, everything else to the print dialog.
-    final fallback = nativeAvailable && await DevicePrinter.isNexgo() ? PrinterType.device : PrinterType.system;
+    // First run: a OnePe POS defaults to its built-in printer and to OnePe payment invocation,
+    // everything else to the print dialog and manual payment confirmation.
+    final onePePos = nativeAvailable && await DevicePrinter.isOnePePos();
+    final fallback = onePePos ? PrinterType.device : PrinterType.system;
     bill._load(p, fallback);
-    kitchen._load(p, PrinterType.system);
+    kitchen._load(p, fallback);
     kotSameAsBill = p.getBool('kotPrinter.sameAsBill') ?? true;
-    onePeCollect = p.getBool('onepe.collect') ?? true;
+    onePeCollect = p.getBool('onepe.collect') ?? onePePos;
   }
 
   static Future<void> setOnePeCollect(bool v) async {

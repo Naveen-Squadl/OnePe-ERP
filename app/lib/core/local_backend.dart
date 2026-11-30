@@ -9,6 +9,7 @@ import 'api.dart';
 import 'features.dart';
 
 part 'local_demo_seed.dart';
+part 'local_demo_restaurant.dart';
 
 typedef J = Map<String, dynamic>;
 
@@ -25,7 +26,7 @@ class LocalBackend {
   static const _file = 'onepe_local_db.json';
 
   /// Bump when the demo data changes: devices with older data get the new demo shop on next start.
-  static const seedVersion = 2;
+  static const seedVersion = 3;
   static const _uuid = Uuid();
 
   J? _db;

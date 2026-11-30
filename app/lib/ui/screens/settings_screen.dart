@@ -299,11 +299,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: _page('device', [
           _section('Payments', [
             SwitchListTile(
-              title: const Text('OnePe payment collection'),
+              title: const Text('OnePe payment invocation'),
               subtitle: Text(
                 PrinterConfig.onePeCollect
-                    ? 'Collect Payment and Print + Collect are shown after Proceed'
-                    : 'Off – after Proceed, confirm the amount received by Cash, UPI, Card or Split',
+                    ? 'Print Bill prints and then opens the OnePe app with the bill PDF to collect payment (UPI QR / card / cash)'
+                    : 'Off – Print Bill only prints (bill saved as cash, or credit / advance when chosen in the cart)',
               ),
               value: PrinterConfig.onePeCollect,
               onChanged: (v) async {
@@ -339,9 +339,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.restart_alt, color: AppColors.danger),
                 title: const Text('Reset demo data'),
-                subtitle: const Text('Deletes all bills, products and changes on this device and loads the demo shop again'),
+                subtitle: const Text('Deletes all bills, products and changes on this device and loads the demo shops again'),
                 onTap: () async {
-                  final ok = await confirm(context, 'Reset demo data?', 'Everything entered on this device will be deleted and the demo shop loaded again. You will be signed out.',
+                  final ok = await confirm(context, 'Reset demo data?', 'Everything entered on this device will be deleted and the demo shops (TASMAC + Restaurant) loaded again. You will be signed out.',
                       ok: 'Reset', danger: true);
                   if (!ok || !mounted) return;
                   await LocalBackend.instance.reset();
